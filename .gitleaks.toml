@@ -1,0 +1,19 @@
+# gitleaks 설정: 기본 규칙 + 텔레그램 봇 토큰, KIS 앱키 규칙 추가
+[extend]
+useDefault = true
+
+[[rules]]
+id = "telegram-bot-token"
+description = "Telegram bot token"
+regex = '''\b[0-9]{8,10}:[A-Za-z0-9_-]{35}\b'''
+
+[[rules]]
+id = "kis-appkey"
+description = "KIS Open API appkey"
+regex = '''\bP[SV][A-Za-z0-9]{34}\b'''
+
+[allowlist]
+description = "문서 속 예시값"
+regexTarget = "line"
+regexes = ['''ex\.P[SV]''']
+paths = ['''(^|/)node_modules/''']
