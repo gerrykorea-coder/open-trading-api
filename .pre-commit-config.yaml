@@ -1,0 +1,7 @@
+# 커밋 직전에 API 키·토큰 같은 비밀값이 섞여 있는지 자동 검사합니다.
+# 설치(한 번만):  pip install pre-commit  →  pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks

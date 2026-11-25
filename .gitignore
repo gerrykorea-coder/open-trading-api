@@ -137,9 +137,19 @@ next-env.d.ts
 
 # ===== Environment / Secrets =====
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!**/.env.example
+# 기존에 추적 중인 MCP 포트 설정 파일(비밀값 없음)은 유지
+!MCP/Kis?Trading?MCP/.env.live
+secrets.env
+*.secret.yaml
+*.secret.yml
 *.pem
+*.key
+*.p12
+*.pfx
+# 저장소 루트 kis_devlp.yaml은 빈 양식입니다. 실제 키는 ~/KIS/config/kis_devlp.yaml 에만 넣으세요.
 
 # ===== Logs =====
 *.log
