@@ -181,6 +181,13 @@ class Trader:
             tg.send_card("다른 종목이 계좌에 있음", [(v["name"] or c, "%d주" % v["qty"]) for c, v in others.items()], "warn",
                          note="이 프로그램은 4개 ETF만 사고팔아요. 다른 종목은 건드리지 않아요")
             done_mark("others_notice")
+        # 주문 가능 금액이 예수금보다 적으면 그 금액 기준으로 (모자라 거절되는 일 없게)
+        try:
+            _, psbl = self.k.buyable(C.STOCK, px[C.STOCK]["price"])
+            if 0 < psbl < cash:
+                total -= cash - psbl; log("주문 가능 금액 기준으로 계산", cash, "→", psbl)
+        except Exception as e:
+            log("주문 가능 금액 조회 실패", e)
         tq = self.targets(plan, total, px)
         start_rows = [(C.NAMES[c], "%d주 → %d주" % (ours.get(c, {}).get("qty", 0), tq[c])) for c in C.ALLOWED]
         log("목표", tq, "총액", total)
