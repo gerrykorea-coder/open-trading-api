@@ -214,6 +214,7 @@ class Trader:
         held_notice = set()
         last_round = 0
         market_done = False
+        market_rounds = 0
         while True:
             self.beat()
             if self.stopped():
@@ -230,7 +231,19 @@ class Trader:
             urgent = flag("URGENT_" + self.day)
             if market_done:
                 if not openb and not self.open_orders("sell"):
-                    break                       # 시장가까지 냈는데 더 할 게 없음(돈 부족 등)
+                    # 시장가는 상한가 기준으로 돈을 잡아서 덜 사질 수 있음 → 체결 뒤 남은 돈으로 나눠서 더 냄(최대 5번)
+                    placed = False
+                    if market_rounds < 5:
+                        market_rounds += 1
+                        for c, q in todo.items():
+                            if c in held_notice and not urgent:
+                                continue
+                            _, cash_ok = self.k.buyable(c, px[c]["upper"])
+                            qq = min(q, int(cash_ok // px[c]["upper"]) if cash_ok else 0)
+                            if qq > 0:
+                                placed = bool(self.send("buy", c, qq, None, px[c]["price"], total_now, ours)) or placed
+                    if not placed:
+                        break                   # 더 살 돈이 없거나 다 삼
             elif market_time or time.time() - last_round >= C.REORDER_MIN * 60 - 5:
                 last_round = time.time()
                 for c, q in todo.items():
