@@ -79,23 +79,23 @@ def handle(kis, text, st):
             n = jobs.cancel_all(kis)
         except Exception as e:
             log("취소 실패", e)
-        tg.send_card("정지함", [("새 주문", "안 냄"), ("오늘 남은 주문", "%d건 취소" % n)], "bad", note="다시 하려면 ▶ 다시 시작")
+        tg.send_card("정지했어요", [("새 주문", "내지 않아요"), ("오늘 남은 주문", "%d건 취소" % n)], "bad", note="다시 하려면 ▶ 다시 시작을 눌러 주세요")
     elif "다시" in text:
         set_flag("STOP", False)
-        tg.send_card("다시 시작함", [("대기 주문", "있으면 곧 주문" if (jload("plan.json") or {}).get("status") == "pending" else "없음")], "ok")
+        tg.send_card("다시 시작했어요", [("대기 주문", "있으면 곧 주문해요" if (jload("plan.json") or {}).get("status") == "pending" else "없음")], "ok")
     elif "긴급" in text:
         if not flag("HELD_" + today()) or not ((9, 5) <= hm() < (15, 0)):
-            tg.send_card("긴급 진행", [("지금", "멈춘 매수 없음")], "gray"); return
+            tg.send_card("긴급 진행", [("지금", "멈춘 매수가 없어요")], "gray"); return
         if time.time() - st.get("urgent_ask", 0) < 120:
             set_flag("URGENT_" + today(), True)
             p = jload("plan.json") or {}
             if p.get("note"):
                 p.pop("note"); jsave("plan.json", p)
-            tg.send_card("긴급 진행: 멈춘 매수 진행", [("다음 확인 때", "삼 (최대 10분)")], "warn")
+            tg.send_card("긴급 진행: 멈춘 매수 진행", [("다음 확인 때", "사요 (최대 10분 안)")], "warn")
             st["urgent_ask"] = 0
         else:
             st["urgent_ask"] = time.time()
-            tg.send_card("정말 살까요?", [("멈춘 이유", "가격이 판단 때보다 10% 넘게 움직임"), ("진행하려면", "2분 안에 🚨 한 번 더")], "warn")
+            tg.send_card("정말 살까요?", [("멈춘 이유", "가격이 판단 때보다 10% 넘게 움직임"), ("진행하려면", "2분 안에 🚨 한 번 더 눌러 주세요")], "warn")
     else:
         tg.send_text("버튼: 📋 상태 / 🛑 정지 / ▶ 다시 시작 / 🚨 긴급 진행")
 

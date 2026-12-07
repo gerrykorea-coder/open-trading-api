@@ -50,7 +50,7 @@ if __name__ == "__main__":
         e = err_text(); log("오류", job, e)
         try:
             last = [l for l in e.strip().splitlines() if l.strip()][-1][:60]
-            tg.send_card("프로그램 오류", [("작업", job, "bad"), ("내용", last)], "bad", note="자세한 건 logs 폴더. 다음 확인 때 다시 시도함")
+            tg.send_card("프로그램 오류", [("작업", job, "bad"), ("내용", last)], "bad", note="자세한 내용은 logs 폴더에 있어요. 다음 확인 때 다시 시도해요")
         except Exception:
             pass
         if job == "bot":

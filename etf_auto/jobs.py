@@ -46,7 +46,7 @@ def decide(kis, asof=None, force=False):
     jsave("last_decision.json", {k: last[k] for k in ("date", "close", "ma200", "ma20", "ref", "stop_line", "exp", "month_end", "events")})
     if need:
         why = list(last["events"])
-        if first: why.append("처음 시작: 지금 규칙 상태대로 삼")
+        if first: why.append("처음 시작: 지금 규칙 상태대로 사요")
         elif ex.get("exp") != last["exp"] and not last["events"]: why.append("지난번 주문이 덜 끝나서 다시 맞춤")
         if last["month_end"] and not last["events"]: why.append("월말 비율 맞춤")
         if pending: why.append("이전 대기 주문(%s 예정)을 새 계획으로 바꿈" % fmtd(pending["exec_date"]))
@@ -114,7 +114,7 @@ class Trader:
             if key not in self.warned:
                 self.warned.add(key)
                 tg.send_card("주문 실패", [(C.NAMES[code], "%s %d주" % ("매도" if side == "sell" else "매수", qty)), ("내용", str(e)[:40], "bad")], "bad",
-                             note="다음 확인 때 다시 시도함")
+                             note="다음 확인 때 다시 시도해요")
             return None
         rec = {"t": now().strftime("%H:%M:%S"), "side": side, "code": code, "qty": qty, "limit": limit, **r}
         self.orders.append(rec); jsave(self.log_name, self.orders)
@@ -157,7 +157,7 @@ class Trader:
             log("주문: 쉬는 날"); return "closed"
         if self.stopped():
             if not is_done("stop_notice"):
-                tg.send_card("정지 중이라 주문 안 함", [("대기 주문", "%s 판단분" % fmtd(plan["asof"])), ("다시 하려면", "▶ 다시 시작")], "warn")
+                tg.send_card("정지 중이라 주문하지 않았어요", [("대기 주문", "%s 판단분" % fmtd(plan["asof"])), ("다시 하려면", "▶ 다시 시작")], "warn")
                 done_mark("stop_notice")
             return "stopped"
         if hm() >= C.ORDER_END:
@@ -168,7 +168,7 @@ class Trader:
         ours, others, cash, total, px = self.snapshot()
         if others and not is_done("others_notice"):
             tg.send_card("다른 종목이 계좌에 있음", [(v["name"] or c, "%d주" % v["qty"]) for c, v in others.items()], "warn",
-                         note="이 프로그램은 4개 ETF만 사고팜. 다른 종목은 건드리지 않음")
+                         note="이 프로그램은 4개 ETF만 사고팔아요. 다른 종목은 건드리지 않아요")
             done_mark("others_notice")
         tq = self.targets(plan, total, px)
         start_rows = [(C.NAMES[c], "%d주 → %d주" % (ours.get(c, {}).get("qty", 0), tq[c])) for c in C.ALLOWED]
@@ -185,7 +185,7 @@ class Trader:
             self.beat(); time.sleep(20)
         if self.open_orders("sell"):
             tg.send_card("안 팔린 주문 있음", [(C.NAMES[o["code"]], "%d주 남음" % o["left"]) for o in self.open_orders("sell")], "warn",
-                         note="걸어 둔 채로 사기 진행")
+                         note="걸어 둔 채로 사기를 진행해요")
         # ---- 2) 사기: 지정가(+0.5%), 10분마다 다시, 14:30 시장가 ----
         reported = False
         held_notice = set()
@@ -194,7 +194,7 @@ class Trader:
         while True:
             self.beat()
             if self.stopped():
-                self.cancel_open(); tg.send_card("정지: 남은 주문 취소함", [("상태", "정지")], "warn"); return "stopped"
+                self.cancel_open(); tg.send_card("정지: 남은 주문을 취소했어요", [("상태", "정지")], "warn"); return "stopped"
             ours, others, cash, total_now, px = self.snapshot()
             openb = {o["code"]: o for o in self.open_orders("buy")}
             remain = {c: tq[c] - ours.get(c, {}).get("qty", 0) for c in C.ALLOWED}
@@ -215,7 +215,7 @@ class Trader:
                             held_notice.add(c); set_flag("HELD_" + self.day, True, c)
                             tg.send_card("매수 멈춤: 가격이 많이 움직임", [(C.NAMES[c], "%d주" % q),
                                          ("판단 때 / 지금", "%s / %s (%s)" % (won(ref), won(p), pct(p / ref - 1)), "warn")], "warn",
-                                         note="10%% 넘게 달라서 멈춤. 그래도 사려면 🚨 긴급 진행 (두 번 누름). 안 누르면 10분마다 다시 확인")
+                                         note="10% 넘게 달라서 멈췄어요. 그래도 사려면 🚨 긴급 진행을 두 번 눌러 주세요. 안 누르면 10분마다 다시 확인해요")
                         continue
                     o = openb.get(c)
                     if market_time:
@@ -253,7 +253,7 @@ class Trader:
         left = {c: tq[c] - ours.get(c, {}).get("qty", 0) for c in C.ALLOWED if tq[c] - ours.get(c, {}).get("qty", 0) > 0}
         if left and any(c in held_notice for c in left) and not flag("URGENT_" + self.day):
             plan["note"] = "가격 움직임으로 일부 못 삼 → 다음 거래일 다시"; jsave("plan.json", plan)
-            self.report(plan, tq, "일부 못 삼 (다음 거래일 다시)", "warn"); return "partial"
+            self.report(plan, tq, "일부 못 샀어요 (다음 거래일에 다시)", "warn"); return "partial"
         plan["status"] = "done"; plan["done_at"] = now().isoformat(); jsave("plan.json", plan)
         jsave("executed.json", {"exp": plan["exp"], "date": self.day, "asof": plan["asof"]})
         set_flag("HELD_" + self.day, False)
@@ -304,7 +304,7 @@ def record(kis):
         if max(abs(x) for x in off.values()) > 0.10:
             tg.send_card("비중이 목표와 다름", [(C.NAMES[c], "%.0f%% (목표 %.0f%%)" % ((off[c] + want[c]) * 100, want[c] * 100),
                                               "warn" if abs(off[c]) > 0.1 else None) for c in C.ALLOWED], "warn",
-                         note="월말에 자동으로 맞춤. 급하면 알려 주세요")
+                         note="월말에 자동으로 맞춰요. 급하면 알려 주세요")
     ld = jload("last_decision.json") or {}
     if ld.get("date") == d and ld.get("month_end"):
         monthly(kis, d)
@@ -324,7 +324,7 @@ def monthly(kis, d):
     rows = [("이번 달", pct(last / m0 - 1), "trade"), ("S&P500 그냥 보유(이번 달)", pct(float(mon[-1][-1]) / sp0 - 1)),
             ("시작(%s) 이후" % fmtd(data[0][0]), pct(last / first - 1)), ("S&P500 그냥 보유(시작 이후)", pct(float(data[-1][-1]) / float(data[0][-1]) - 1)),
             ("—",), ("총액", won(last))]
-    tg.send_card("%s월 성적표" % int(d[4:6]), rows, "info", note="모의투자. 분배금·세금은 계좌에 들어온 그대로")
+    tg.send_card("%s월 성적표" % int(d[4:6]), rows, "info", note="모의투자예요. 분배금·세금은 계좌에 들어온 그대로예요")
 
 # ======================= 점검 (8:50) =======================
 def check(kis):
@@ -353,7 +353,7 @@ def check(kis):
         probs.append(("버튼 프로그램", "꺼져 있음"))
     plan = jload("plan.json") or {}
     if flag("STOP"):
-        probs.append(("정지 중", "▶ 다시 시작 누르면 주문함"))
+        probs.append(("정지 중", "▶ 다시 시작을 누르면 주문해요"))
     if probs:
         tg.send_card("아침 점검: 문제 있음", [(a, b, "bad") for a, b in probs], "bad")
     elif plan.get("status") == "pending" and plan["exec_date"] <= d:
