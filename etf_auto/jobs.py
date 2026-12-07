@@ -149,6 +149,17 @@ class Trader:
             log("취소", o["code"], o["odno"], ok, msg)
         time.sleep(2)
 
+    def sell_rest(self, tq):
+        """목표보다 많이 가진 것을 시장가로 팖(이미 걸린 매도 주문 몫은 빼고)."""
+        ours, _, _, total, px = self.snapshot()
+        opens = {}
+        for o in self.open_orders("sell"):
+            opens[o["code"]] = opens.get(o["code"], 0) + o["left"]
+        for c in C.ALLOWED:
+            q = min(ours.get(c, {}).get("qty", 0) - tq[c] - opens.get(c, 0), ours.get(c, {}).get("sellable", 0))
+            if q > 0:
+                self.send("sell", c, q, None, px[c]["price"], total, ours)
+
     def run(self):
         plan = jload("plan.json")
         if not plan or plan.get("status") != "pending" or plan["exec_date"] > self.day:
@@ -173,19 +184,24 @@ class Trader:
         tq = self.targets(plan, total, px)
         start_rows = [(C.NAMES[c], "%d주 → %d주" % (ours.get(c, {}).get("qty", 0), tq[c])) for c in C.ALLOWED]
         log("목표", tq, "총액", total)
-        # ---- 1) 팔기: 시장가, 막지 않음 ----
-        for c in C.ALLOWED:
-            have = ours.get(c, {}).get("qty", 0)
-            if have > tq[c]:
-                q = min(have - tq[c], ours[c]["sellable"])
-                if q > 0:
-                    self.send("sell", c, q, None, px[c]["price"], total, ours)
+        # ---- 1) 팔기: 시장가, 막지 않음. 안 팔린 게 남으면 5분마다 다시 냄 ----
         t0 = time.time()
-        while self.open_orders("sell") and time.time() - t0 < C.SELL_WAIT_MIN * 60:
-            self.beat(); time.sleep(20)
-        if self.open_orders("sell"):
-            tg.send_card("안 팔린 주문 있음", [(C.NAMES[o["code"]], "%d주 남음" % o["left"]) for o in self.open_orders("sell")], "warn",
-                         note="걸어 둔 채로 사기를 진행해요")
+        last_sell = -1e9
+        while True:
+            self.beat()
+            if time.time() - last_sell >= 300:
+                last_sell = time.time()
+                self.sell_rest(tq)
+            time.sleep(20)
+            ours, _, _, _, _ = self.snapshot()
+            if not any(ours.get(c, {}).get("qty", 0) > tq[c] for c in C.ALLOWED):
+                break
+            if time.time() - t0 >= C.SELL_WAIT_MIN * 60 or self.stopped():
+                break
+        if any(ours.get(c, {}).get("qty", 0) > tq[c] for c in C.ALLOWED):
+            tg.send_card("아직 안 팔린 것이 있어요", [(C.NAMES[c], "%d주 남음" % (ours[c]["qty"] - tq[c]))
+                                              for c in C.ALLOWED if ours.get(c, {}).get("qty", 0) > tq[c]], "warn",
+                         note="사기를 진행하면서 5분마다 다시 팔아요")
         # ---- 2) 사기: 지정가(+0.5%), 10분마다 다시, 14:30 시장가 ----
         reported = False
         held_notice = set()
@@ -197,14 +213,16 @@ class Trader:
                 self.cancel_open(); tg.send_card("정지: 남은 주문을 취소했어요", [("상태", "정지")], "warn"); return "stopped"
             ours, others, cash, total_now, px = self.snapshot()
             openb = {o["code"]: o for o in self.open_orders("buy")}
+            if time.time() - last_sell >= 300 and any(ours.get(c, {}).get("qty", 0) > tq[c] for c in C.ALLOWED):
+                last_sell = time.time(); self.sell_rest(tq)
             remain = {c: tq[c] - ours.get(c, {}).get("qty", 0) for c in C.ALLOWED}
             todo = {c: q for c, q in remain.items() if q > 0}
-            if not todo:
+            if not todo and not any(ours.get(c, {}).get("qty", 0) > tq[c] for c in C.ALLOWED):
                 break
             market_time = hm() >= C.MARKET_AT
             urgent = flag("URGENT_" + self.day)
             if market_done:
-                if not openb:
+                if not openb and not self.open_orders("sell"):
                     break                       # 시장가까지 냈는데 더 할 게 없음(돈 부족 등)
             elif market_time or time.time() - last_round >= C.REORDER_MIN * 60 - 5:
                 last_round = time.time()
@@ -251,6 +269,10 @@ class Trader:
         # ---- 마무리 ----
         ours, _, cash, total_now, px = self.snapshot()
         left = {c: tq[c] - ours.get(c, {}).get("qty", 0) for c in C.ALLOWED if tq[c] - ours.get(c, {}).get("qty", 0) > 0}
+        unsold = {c: ours[c]["qty"] - tq[c] for c in ours if c in C.ALLOWED and ours[c]["qty"] > tq[c]}
+        if unsold:
+            plan["note"] = "못 판 것 있음 → 다음 거래일 다시"; jsave("plan.json", plan)
+            self.report(plan, tq, "못 판 것이 있어요 (다음 거래일 9:05에 다시)", "bad"); return "partial"
         if left and any(c in held_notice for c in left) and not flag("URGENT_" + self.day):
             plan["note"] = "가격 움직임으로 일부 못 삼 → 다음 거래일 다시"; jsave("plan.json", plan)
             self.report(plan, tq, "일부 못 샀어요 (다음 거래일에 다시)", "warn"); return "partial"
