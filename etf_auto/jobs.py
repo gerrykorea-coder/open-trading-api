@@ -339,6 +339,12 @@ def record(kis):
         if f.tell() == 0:
             w.writerow(["날짜", "총액", "현금"] + [C.SHORT[c] for c in C.ALLOWED] + ["S&P500 종가"])
         w.writerow([d, round(total), round(cash)] + [round(vals[c]) for c in C.ALLOWED] + [px[C.STOCK]])
+    try:   # 매일 정상 작동 확인 그림(어두운 배경, 세 줄)
+        ld0 = jload("last_decision.json") or {}
+        st = "S&P500 보유" if ld0.get("exp") == 1.0 else ("정찰병(S&P500 절반)" if ld0.get("exp") == 0.5 else "쉼(국고채·금·달러)")
+        tg.send_card("오늘 정상 작동", [("지금 상태", st), ("모의계좌 평가금액", won(total))], "dark")
+    except Exception as e:
+        log("정상 작동 그림 실패", e)
     ex = jload("executed.json"); plan = jload("plan.json") or {}
     if ex and plan.get("status") != "pending" and total > 0:
         want = rule.weights(ex["exp"])

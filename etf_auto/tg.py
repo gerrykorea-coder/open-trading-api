@@ -57,7 +57,7 @@ def send_text(text):
     return _api("sendMessage", {"chat_id": chat, "text": text, "reply_markup": json.dumps(MENU)})
 
 # ---------- 그림 카드 ----------
-COLORS = {"info": "#257de0", "trade": "#257de0", "warn": "#f47230", "bad": "#d64545", "ok": "#2e9e5b", "gray": "#6b7280"}
+COLORS = {"dark": "#111827", "info": "#257de0", "trade": "#257de0", "warn": "#f47230", "bad": "#d64545", "ok": "#2e9e5b", "gray": "#6b7280"}
 
 def _font():
     import matplotlib
@@ -78,7 +78,8 @@ def card(title, rows, kind="info", note=None, sub=None):
     n = len(rows)
     h = 1.15 + 0.42 * n + (0.45 if note else 0) + (0.3 if sub else 0)
     fig = plt.figure(figsize=(6.2, h), dpi=150)
-    fig.patch.set_facecolor("white")
+    dark = kind == "dark"
+    fig.patch.set_facecolor("#1f2933" if dark else "white")
     ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, 1); ax.set_ylim(0, h); ax.axis("off")
     col = COLORS.get(kind, kind)
     ax.add_patch(plt.Rectangle((0, h - 0.75), 1, 0.75, color=col))
@@ -91,9 +92,9 @@ def card(title, rows, kind="info", note=None, sub=None):
         y -= 0.42
         if len(r) == 1:
             ax.plot([0.04, 0.96], [y + 0.21, y + 0.21], color="#dddddd", lw=1); y += 0.22; continue
-        ax.text(0.04, y + 0.1, str(r[0]), fontsize=11.5, color="#333333", va="center")
+        ax.text(0.04, y + 0.1, str(r[0]), fontsize=11.5, color="#cbd5e1" if dark else "#333333", va="center")
         ax.text(0.96, y + 0.1, str(r[1]), fontsize=11.5, va="center", ha="right",
-                color=COLORS.get(r[2], r[2]) if len(r) > 2 and r[2] else "#111111",
+                color=COLORS.get(r[2], r[2]) if len(r) > 2 and r[2] else ("#f9fafb" if dark else "#111111"),
                 fontweight="bold" if len(r) > 2 and r[2] else "normal")
     if note:
         ax.text(0.04, 0.3, note, fontsize=9.5, color="#666666", va="center", wrap=True)
